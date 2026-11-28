@@ -192,8 +192,8 @@
 
         <!-- Last Sent JSON Payload Preview -->
         <div class="bg-slate-950/90 border border-slate-800/90 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-          <span class="text-[11px] font-mono uppercase text-slate-500 shrink-0">Last TX:</span>
-          <code id="lastTxPreview" class="text-xs font-mono text-cyan-400 truncate">{"targetFrequency":14.074}</code>
+          <span class="text-[11px] font-mono uppercase text-slate-500 shrink-0">Payload (Hz):</span>
+          <code id="lastTxPreview" class="text-xs font-mono text-cyan-400 truncate">{"targetFrequency":14074000}</code>
         </div>
       </section>
 
@@ -249,7 +249,7 @@
   <!-- Footer -->
   <footer class="max-w-4xl w-full mx-auto px-4 sm:px-6 pb-6 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
     <span>AD9851 DDS Controller &bull; Web Serial API (9600 8N1)</span>
-    <span class="font-mono">Payload format: {"targetFrequency": &lt;MHz&gt;}</span>
+    <span class="font-mono">Payload format: {"targetFrequency": &lt;Hz&gt;}</span>
   </footer>
 
   <script>
@@ -317,343 +317,33 @@
       };
 
       /**
-       * Display a styled non-blocking notification banner inside the app.
-       * @param {string} message - Notification text
-       * @param {'info'|'success'|'error'} type - Visual style
+       * Convert a frequency in MHz to an integer value in Hz.
+       * @param {number} freqMHz
+       * @returns {number}
        */
-      function showToast(message, type = 'info') {
-        if (toastTimeout) clearTimeout(toastTimeout);
-
-        toastArea.classList.remove(
-          'hidden',
-          'bg-cyan-950/70', 'border-cyan-500/40', 'text-cyan-200',
-          'bg-emerald-950/70', 'border-emerald-500/40', 'text-emerald-200',
-          'bg-rose-950/70', 'border-rose-500/40', 'text-rose-200'
-        );
-
-        if (type === 'success') {
-          toastArea.classList.add('bg-emerald-950/70', 'border-emerald-500/40', 'text-emerald-200');
-          toastIcon.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
-        } else if (type === 'error') {
-          toastArea.classList.add('bg-rose-950/70', 'border-rose-500/40', 'text-rose-200');
-          toastIcon.innerHTML = `<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>`;
-        } else {
-          toastArea.classList.add('bg-cyan-950/70', 'border-cyan-500/40', 'text-cyan-200');
-          toastIcon.innerHTML = `<svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>`;
-        }
-
-        toastMessage.textContent = message;
-        toastTimeout = setTimeout(() => {
-          toastArea.classList.add('hidden');
-        }, 5000);
-      }
-
-      dismissToastBtn.addEventListener('click', () => {
-        toastArea.classList.add('hidden');
-      });
-
-      /**
-       * Check if the Web Serial API is supported and accessible in the current context.
-       * @returns {boolean}
-       */
-      function checkWebSerialSupport() {
-        if (!('serial' in navigator)) {
-          supportBanner.classList.remove('hidden');
-          supportBannerTitle.textContent = 'Web Serial API Not Supported';
-          supportBannerMsg.textContent =
-            'Your current browser does not support the Web Serial API. Please open this page in a Chromium-based desktop browser (Google Chrome, Microsoft Edge, or Opera) over HTTPS or localhost.';
-          disableControlsForUnsupported();
-          return false;
-        }
-
-        if (!window.isSecureContext) {
-          supportBanner.classList.remove('hidden');
-          supportBannerTitle.textContent = 'Insecure Context Detected';
-          supportBannerMsg.textContent =
-            'Web Serial requires a secure context (HTTPS or localhost). Serve this file over HTTPS or localhost to enable hardware access.';
-          disableControlsForUnsupported();
-          return false;
-        }
-
-        return true;
-      }
-
-      function disableControlsForUnsupported() {
-        portSelect.innerHTML = '<option value="">Web Serial unavailable in this browser</option>';
-        portSelect.disabled = true;
-        refreshPortsBtn.disabled = true;
-        requestPortBtn.disabled = true;
-        connectBtn.disabled = true;
+      function mhzToHz(freqMHz) {
+        return Math.round(freqMHz * 1e6);
       }
 
       /**
-       * Format a human-readable label for a SerialPort object using getInfo().
-       * @param {SerialPort} port
-       * @param {number} index
-       * @returns {string}
-       */
-      function formatPortLabel(port, index) {
-        try {
-          const info = port.getInfo ? port.getInfo() : {};
-          if (info.usbVendorId !== undefined && info.usbProductId !== undefined) {
-            const vidHex = info.usbVendorId.toString(16).toUpperCase().padStart(4, '0');
-            const pidHex = info.usbProductId.toString(16).toUpperCase().padStart(4, '0');
-            const vendorName = USB_VENDORS[info.usbVendorId] || 'USB Serial Device';
-            return `Port #${index + 1} — ${vendorName} (VID: 0x${vidHex}, PID: 0x${pidHex})`;
-          }
-          if (info.bluetoothServiceClassId) {
-            return `Port #${index + 1} — Bluetooth Serial (${info.bluetoothServiceClassId})`;
-          }
-        } catch (err) {
-          console.warn('Could not read port metadata:', err);
-        }
-        return `Serial Port #${index + 1} (Authorized Device)`;
-      }
-
-      /**
-       * Detect previously authorized serial ports using navigator.serial.getPorts()
-       * and populate the dropdown menu.
-       * @param {SerialPort|null} portToSelect - Optional port instance to auto-select
-       */
-      async function refreshPortList(portToSelect = null) {
-        if (!('serial' in navigator)) return;
-
-        try {
-          const previouslySelectedPort = portToSelect || (portSelect.value !== '' ? availablePorts[Number(portSelect.value)] : null);
-          availablePorts = await navigator.serial.getPorts();
-
-          portSelect.innerHTML = '';
-
-          if (availablePorts.length === 0) {
-            const emptyOpt = document.createElement('option');
-            emptyOpt.value = '';
-            emptyOpt.textContent = 'No authorized ports found — Click "Request / Add Port"';
-            portSelect.appendChild(emptyOpt);
-            connectBtn.disabled = true;
-            return;
-          }
-
-          availablePorts.forEach((port, idx) => {
-            const option = document.createElement('option');
-            option.value = String(idx);
-            option.textContent = formatPortLabel(port, idx);
-            portSelect.appendChild(option);
-          });
-
-          // Restore selection if the port is still in the list
-          const matchIndex = previouslySelectedPort ? availablePorts.indexOf(previouslySelectedPort) : 0;
-          portSelect.value = String(matchIndex >= 0 ? matchIndex : 0);
-          connectBtn.disabled = false;
-        } catch (err) {
-          console.error('Error enumerating serial ports:', err);
-          if (err.name === 'SecurityError') {
-            supportBanner.classList.remove('hidden');
-            supportBannerTitle.textContent = 'Permissions Policy Restricted';
-            supportBannerMsg.textContent =
-              'Access to the Web Serial API is blocked by the page or iframe Permissions Policy (serial). Open this file directly in a browser tab.';
-          } else {
-            showToast(`Failed to detect serial ports: ${err.message}`, 'error');
-          }
-        }
-      }
-
-      /**
-       * Prompt the user via navigator.serial.requestPort() to authorize a new serial device.
-       */
-      async function requestNewPort() {
-        if (!('serial' in navigator)) return;
-
-        try {
-          const selectedPort = await navigator.serial.requestPort();
-          await refreshPortList(selectedPort);
-          showToast('Serial port authorized and selected.', 'success');
-        } catch (err) {
-          // User cancelling the browser chooser throws NotFoundError; ignore silently
-          if (err.name === 'NotFoundError') {
-            return;
-          }
-          if (err.name === 'SecurityError') {
-            supportBanner.classList.remove('hidden');
-            supportBannerTitle.textContent = 'Permissions Policy Restricted';
-            supportBannerMsg.textContent =
-              'navigator.serial.requestPort() was blocked by a Permissions Policy. Open this HTML file directly in Chrome or Edge.';
-            return;
-          }
-          console.error('requestPort error:', err);
-          showToast(`Could not add serial port: ${err.message}`, 'error');
-        }
-      }
-
-      /**
-       * Update UI indicators to reflect connected or disconnected state.
-       * @param {boolean} connected
-       */
-      function setConnectionUIState(connected) {
-        isConnected = connected;
-
-        if (connected) {
-          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]';
-          statusText.textContent = 'Connected';
-          statusText.className = 'text-xs font-mono font-semibold uppercase tracking-wider text-emerald-400';
-
-          connectBtnText.textContent = 'Disconnect';
-          connectBtn.classList.remove('bg-cyan-600', 'hover:bg-cyan-500', 'shadow-cyan-950/50');
-          connectBtn.classList.add('bg-rose-600', 'hover:bg-rose-500', 'shadow-rose-950/50');
-
-          portSelect.disabled = true;
-          requestPortBtn.disabled = true;
-          refreshPortsBtn.disabled = true;
-        } else {
-          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
-          statusText.textContent = 'Disconnected';
-          statusText.className = 'text-xs font-mono font-medium uppercase tracking-wider text-slate-400';
-
-          connectBtnText.textContent = 'Connect';
-          connectBtn.classList.remove('bg-rose-600', 'hover:bg-rose-500', 'shadow-rose-950/50');
-          connectBtn.classList.add('bg-cyan-600', 'hover:bg-cyan-500', 'shadow-cyan-950/50');
-
-          portSelect.disabled = false;
-          requestPortBtn.disabled = false;
-          refreshPortsBtn.disabled = false;
-          connectBtn.disabled = availablePorts.length === 0;
-        }
-      }
-
-      /**
-       * Open the selected serial port at 9600 baud and initialize RX/TX streams.
-       */
-      async function connectSerial() {
-        const selectedIndex = portSelect.value;
-        if (selectedIndex === '' || !availablePorts[Number(selectedIndex)]) {
-          showToast('Please select or add a serial port first.', 'error');
-          return;
-        }
-
-        const port = availablePorts[Number(selectedIndex)];
-
-        try {
-          // Open port at 9600 baud as required
-          await port.open({ baudRate: 9600 });
-          activePort = port;
-
-          // Set up TextEncoderStream for outgoing text/JSON
-          const textEncoder = new TextEncoderStream();
-          writableStreamClosed = textEncoder.readable.pipeTo(port.writable);
-          writer = textEncoder.writable.getWriter();
-
-          // Set up TextDecoderStream for incoming serial characters
-          const textDecoder = new TextDecoderStream();
-          readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
-          reader = textDecoder.readable.getReader();
-
-          setConnectionUIState(true);
-          showToast('Serial port opened at 9600 baud.', 'success');
-
-          // Start background read loop
-          readSerialLoop();
-        } catch (err) {
-          console.error('Failed to open serial port:', err);
-          activePort = null;
-          setConnectionUIState(false);
-          showToast(`Failed to open port: ${err.message}`, 'error');
-        }
-      }
-
-      /**
-       * Continuously read decoded characters from the open serial port
-       * and append them to the receive box in real time.
-       */
-      async function readSerialLoop() {
-        try {
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) {
-              break;
-            }
-            if (value) {
-              appendToRxBox(value);
-            }
-          }
-        } catch (err) {
-          if (!isDisconnecting) {
-            console.error('Serial read error:', err);
-            showToast(`Serial read interrupted: ${err.message}`, 'error');
-          }
-        } finally {
-          if (reader) {
-            try {
-              reader.releaseLock();
-            } catch (_) {}
-            reader = null;
-          }
-        }
-      }
-
-      /**
-       * Gracefully close streams and the active serial port.
-       */
-      async function disconnectSerial() {
-        if (!activePort || isDisconnecting) return;
-        isDisconnecting = true;
-
-        try {
-          // Cancel reader first
-          if (reader) {
-            await reader.cancel();
-            await readableStreamClosed.catch(() => {});
-            reader = null;
-          }
-
-          // Close writer
-          if (writer) {
-            await writer.close();
-            await writableStreamClosed.catch(() => {});
-            writer = null;
-          }
-
-          // Close physical/virtual port
-          await activePort.close();
-          showToast('Serial port disconnected.', 'info');
-        } catch (err) {
-          console.error('Error during disconnect:', err);
-          showToast(`Disconnect warning: ${err.message}`, 'error');
-        } finally {
-          activePort = null;
-          isDisconnecting = false;
-          setConnectionUIState(false);
-        }
-      }
-
-      /**
-       * Append text to the serial receive box and update counter / scroll position.
-       * @param {string} text
-       */
-      function appendToRxBox(text) {
-        serialRxBox.value += text;
-        rxCharCount += text.length;
-        rxCounter.textContent = `${rxCharCount.toLocaleString()} chars`;
-
-        if (autoScrollCheckbox.checked) {
-          serialRxBox.scrollTop = serialRxBox.scrollHeight;
-        }
-      }
-
-      /**
-       * Construct the JSON payload `{ targetFrequency: <number> }` and transmit
-       * it over the open Web Serial connection.
+       * Construct the JSON payload `{ targetFrequency: <Hz> }` by converting
+       * the MHz input value to Hz, and transmit it over the open Web Serial connection.
        */
       async function sendTargetFrequency() {
         const rawValue = freqInput.value.trim();
-        const parsedFreq = parseFloat(rawValue);
+        const parsedFreqMHz = parseFloat(rawValue);
 
-        if (rawValue === '' || Number.isNaN(parsedFreq) || !Number.isFinite(parsedFreq) || parsedFreq < 0) {
+        if (rawValue === '' || Number.isNaN(parsedFreqMHz) || !Number.isFinite(parsedFreqMHz) || parsedFreqMHz < 0) {
           showToast('Please enter a valid non-negative frequency in MHz.', 'error');
           freqInput.focus();
           return;
         }
 
-        // Construct JSON object with targetFrequency
-        const payloadObject = { targetFrequency: parsedFreq };
+        // Convert MHz to integer Hz for the target AD9851 controller
+        const freqHz = mhzToHz(parsedFreqMHz);
+
+        // Construct JSON object with targetFrequency in Hz
+        const payloadObject = { targetFrequency: freqHz };
         const jsonString = JSON.stringify(payloadObject);
         lastTxPreview.textContent = jsonString;
 
@@ -671,7 +361,7 @@
             appendToRxBox(`${prefix}[TX] ${jsonString}\n`);
           }
 
-          showToast(`Sent targetFrequency = ${parsedFreq} MHz`, 'success');
+          showToast(`Sent targetFrequency = ${freqHz.toLocaleString()} Hz (${parsedFreqMHz} MHz)`, 'success');
         } catch (err) {
           console.error('Serial write error:', err);
           showToast(`Failed to send frequency: ${err.message}`, 'error');
@@ -701,20 +391,20 @@
         }
       });
 
-      // Live-update the JSON preview box as the user types
+      // Live-update the JSON preview box (in Hz) as the user types MHz
       freqInput.addEventListener('input', () => {
-        const val = parseFloat(freqInput.value);
-        if (!Number.isNaN(val) && Number.isFinite(val)) {
-          lastTxPreview.textContent = JSON.stringify({ targetFrequency: val });
+        const valMHz = parseFloat(freqInput.value);
+        if (!Number.isNaN(valMHz) && Number.isFinite(valMHz) && valMHz >= 0) {
+          lastTxPreview.textContent = JSON.stringify({ targetFrequency: mhzToHz(valMHz) });
         }
       });
 
-      // Preset frequency buttons
+      // Preset frequency buttons (values in MHz, converted to Hz in JSON preview)
       presetBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
-          const presetVal = btn.getAttribute('data-preset');
-          freqInput.value = presetVal;
-          lastTxPreview.textContent = JSON.stringify({ targetFrequency: parseFloat(presetVal) });
+          const presetValMHz = btn.getAttribute('data-preset');
+          freqInput.value = presetValMHz;
+          lastTxPreview.textContent = JSON.stringify({ targetFrequency: mhzToHz(parseFloat(presetValMHz)) });
         });
       });
 
