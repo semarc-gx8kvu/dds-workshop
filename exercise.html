@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Parallel / Harmonic Calculation</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 320px;
+      margin: 40px auto;
+      line-height: 1.5;
+    }
+    label {
+      display: block;
+      margin-bottom: 10px;
+    }
+    input {
+      width: 100%;
+      padding: 6px;
+      box-sizing: border-box;
+    }
+    .output {
+      margin-top: 15px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <label>
+    X:
+    <input type="number" id="x" step="any" placeholder="Enter value for x">
+  </label>
+
+  <label>
+    Y:
+    <input type="number" id="y" step="any" placeholder="Enter value for y">
+  </label>
+
+  <div class="output">
+    Result: <span id="result">—</span>
+  </div>
+
+  <script>
+    const inputX = document.getElementById('x');
+    const inputY = document.getElementById('y');
+    const resultDisplay = document.getElementById('result');
+
+    function calculate() {
+      const x = parseFloat(inputX.value);
+      const y = parseFloat(inputY.value);
+
+      // Ensure both inputs are valid numbers
+      if (isNaN(x) || isNaN(y)) {
+        resultDisplay.textContent = '—';
+        return;
+      }
+
+      // Check for division by zero
+      if (x === 0 || y === 0 || (1 / x + 1 / y) === 0) {
+        resultDisplay.textContent = 'Undefined (division by zero)';
+        return;
+      }
+
+      const result = 1 / (1 / x + 1 / y);
+      resultDisplay.textContent = Number(result.toFixed(6)); // Rounds cleanly to 6 decimal places
+    }
+
+    inputX.addEventListener('input', calculate);
+    inputY.addEventListener('input', calculate);
+  </script>
+
+</body>
+</html>

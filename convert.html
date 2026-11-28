@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amateur Radio Calculator</title>
+    <!-- Tailwind CSS for responsive utility styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter for UI, JetBrains Mono for technical readouts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between antialiased selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- Header Section -->
+    <header class="bg-slate-950 border-b border-slate-800 shadow-md">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <!-- Radio Wave / Antenna SVG Icon -->
+                <div class="bg-amber-500/10 border border-amber-500/30 p-2.5 rounded-xl text-amber-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Amateur Radio Calculator</h1>
+                    <p class="text-xs sm:text-sm text-slate-400">Essential RF &amp; Antenna Quick-Reference Tools</p>
+                </div>
+            </div>
+            <span class="hidden sm:inline-block font-mono text-xs px-2.5 py-1 rounded-md bg-slate-800 text-amber-400 border border-slate-700">
+                73 DE HAM-CALC
+            </span>
+        </div>
+    </header>
+
+    <!-- Main Calculator Grid -->
+    <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 flex-grow">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+
+            <!-- CARD 1: Frequency to Wavelength -->
+            <section class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-6 shadow-xl flex flex-col justify-between transition hover:border-slate-600">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-mono font-semibold uppercase tracking-wider text-sky-400 bg-sky-400/10 px-2.5 py-1 rounded-md border border-sky-400/20">
+                            01 / Propagation
+                        </span>
+                        <span class="text-xs font-mono text-slate-400">&lambda; = c / f</span>
+                    </div>
+                    <h2 class="text-lg font-semibold text-white mb-1">Frequency to Wavelength</h2>
+                    <p class="text-sm text-slate-400 mb-5">Convert operating frequency in MHz to free-space wavelength in metres.</p>
+
+                    <!-- Input Group -->
+                    <div class="space-y-2">
+                        <label for="freq-wavelength-input" class="block text-sm font-medium text-slate-300">
+                            Frequency (MHz)
+                        </label>
+                        <div class="relative">
+                            <input 
+                                type="number" 
+                                id="freq-wavelength-input" 
+                                step="any" 
+                                min="0" 
+                                placeholder="e.g. 14.200"
+                                class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 pr-14 text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition"
+                            >
+                            <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-xs font-mono text-slate-400 pointer-events-none">
+                                MHz
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 space-y-4">
+                    <button 
+                        id="btn-wavelength" 
+                        type="button"
+                        class="w-full bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md transition duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-400 focus:ring-offset-2 focus:ring-offset-slate-800"
+                    >
+                        Calculate
+                    </button>
+
+                    <!-- Result Display Box -->
+                    <div id="result-wavelength" class="bg-slate-950/90 border border-slate-700/80 rounded-xl p-4 min-h-[5.5rem] flex flex-col justify-center">
+                        <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1">Wavelength</span>
+                        <div class="font-mono text-lg text-slate-400">— metres</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CARD 2: Dipole Calculator -->
+            <section class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-6 shadow-xl flex flex-col justify-between transition hover:border-slate-600">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-mono font-semibold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-md border border-amber-400/20">
+                            02 / Antenna
+                        </span>
+                        <span class="text-xs font-mono text-slate-400">L = 143 / f</span>
+                    </div>
+                    <h2 class="text-lg font-semibold text-white mb-1">Dipole Calculator</h2>
+                    <p class="text-sm text-slate-400 mb-5">Calculate half-wave wire dipole total span and individual leg lengths.</p>
+
+                    <!-- Input Group -->
+                    <div class="space-y-2">
+                        <label for="freq-dipole-input" class="block text-sm font-medium text-slate-300">
+                            Frequency (MHz)
+                        </label>
+                        <div class="relative">
+                            <input 
+                                type="number" 
+                                id="freq-dipole-input" 
+                                step="any" 
+                                min="0" 
+                                placeholder="e.g. 7.100"
+                                class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 pr-14 text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition"
+                            >
+                            <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-xs font-mono text-slate-400 pointer-events-none">
+                                MHz
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 space-y-4">
+                    <button 
+                        id="btn-dipole" 
+                        type="button"
+                        class="w-full bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md transition duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:ring-offset-slate-800"
+                    >
+                        Calculate
+                    </button>
+
+                    <!-- Result Display Box -->
+                    <div id="result-dipole" class="bg-slate-950/90 border border-slate-700/80 rounded-xl p-4 min-h-[5.5rem] flex flex-col justify-center">
+                        <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1">Half-Wave Dipole</span>
+                        <div class="font-mono text-lg text-slate-400">— metres</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CARD 3: Power Conversion -->
+            <section class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-6 shadow-xl flex flex-col justify-between transition hover:border-slate-600">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-400/10 px-2.5 py-1 rounded-md border border-emerald-400/20">
+                            03 / RF Power
+                        </span>
+                        <span class="text-xs font-mono text-slate-400">10·log₁₀(P·1000)</span>
+                    </div>
+                    <h2 class="text-lg font-semibold text-white mb-1">Power Conversion</h2>
+                    <p class="text-sm text-slate-400 mb-5">Convert transmitter RF output power from Watts into decibel-milliwatts.</p>
+
+                    <!-- Input Group -->
+                    <div class="space-y-2">
+                        <label for="power-watts-input" class="block text-sm font-medium text-slate-300">
+                            Power (Watts)
+                        </label>
+                        <div class="relative">
+                            <input 
+                                type="number" 
+                                id="power-watts-input" 
+                                step="any" 
+                                min="0" 
+                                placeholder="e.g. 100"
+                                class="w-full bg-slate-900 border border-slate-600 rounded-xl px-4 py-3 pr-14 text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                            >
+                            <span class="absolute inset-y-0 right-0 flex items-center pr-4 text-xs font-mono text-slate-400 pointer-events-none">
+                                W
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 space-y-4">
+                    <button 
+                        id="btn-power" 
+                        type="button"
+                        class="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md transition duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-slate-800"
+                    >
+                        Calculate
+                    </button>
+
+                    <!-- Result Display Box -->
+                    <div id="result-power" class="bg-slate-950/90 border border-slate-700/80 rounded-xl p-4 min-h-[5.5rem] flex flex-col justify-center">
+                        <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1">RF Level</span>
+                        <div class="font-mono text-lg text-slate-400">— dBm</div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 py-5 text-center text-xs text-slate-500">
+        <p>Speed of light constant: 299,792,458 m/s &bull; Press <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-300 font-mono">Enter</kbd> in any field to calculate</p>
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Speed of light in m/s divided by 10^6 for MHz calculations
+            const SPEED_OF_LIGHT_MHZ = 299.792458;
+
+            /**
+             * Helper to render validation error inside a result container
+             * @param {HTMLElement} container - Target result box element
+             * @param {string} message - Validation message to display
+             */
+            function renderError(container, message) {
+                container.className = 'bg-rose-950/40 border border-rose-500/40 rounded-xl p-4 min-h-[5.5rem] flex flex-col justify-center';
+                container.innerHTML = `
+                    <span class="text-xs uppercase tracking-wider text-rose-400 font-semibold mb-1">Invalid Input</span>
+                    <div class="text-sm text-rose-200 font-medium">${message}</div>
+                `;
+            }
+
+            /**
+             * 1. Frequency to Wavelength Calculation
+             * Formula: 299.792458 / frequency (MHz)
+             */
+            const freqWavelengthInput = document.getElementById('freq-wavelength-input');
+            const btnWavelength = document.getElementById('btn-wavelength');
+            const resultWavelength = document.getElementById('result-wavelength');
+
+            function calculateWavelength() {
+                try {
+                    const freq = parseFloat(freqWavelengthInput.value);
+                    if (isNaN(freq) || freq <= 0) {
+                        renderError(resultWavelength, 'Enter a positive frequency in MHz.');
+                        return;
+                    }
+
+                    const wavelength = SPEED_OF_LIGHT_MHZ / freq;
+                    // Format to 4 decimal places, stripping unnecessary trailing zeros if desired, or fixed precision
+                    const formattedWavelength = wavelength >= 100 
+                        ? wavelength.toFixed(2) 
+                        : wavelength.toFixed(4);
+
+                    resultWavelength.className = 'bg-slate-950 border border-sky-500/40 rounded-xl p-4 min-h-[5.5rem] flex flex-col justify-center';
+                    resultWavelength.innerHTML = `
+                        <span class="text-xs uppercase tracking-wider text-sky-400 font-semibold mb-1">Wavelength (&lambda;)</span>
+                        <div class="font-mono text-xl font-bold text-white">${formattedWavelength} <span class="text-sm font-normal text-slate-400">metres</span></div>
+                    `;
+                } catch (err) {
+                    renderError(resultWavelength, 'Calculation error occurred.');
+                }
+            }
+
+            btnWavelength.addEventListener('click', calculateWavelength);
+            freqWavelengthInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    calculateWavelength();
+                }
+            });
+
+            /**
+             * 2. Half-Wave Dipole Calculator
+             * Formula: Total Length = 143 / frequency (MHz), Leg Length = Total Length / 2
+             */
+            const freqDipoleInput = document.getElementById('freq-dipole-input');
+            const btnDipole = document.getElementById('btn-dipole');
+            const resultDipole = document.getElementById('result-dipole');
+
+            function calculateDipole() {
+                try {
+                    const freq = parseFloat(freqDipoleInput.value);
+                    if (isNaN(freq) || freq <= 0) {
+                        renderError(resultDipole, 'Enter a positive frequency in MHz.');
+                        return;
+                    }
+
+                    const totalLength = 143 / freq;
+                    const legLength = totalLength / 2;
+
+                    resultDipole.className = 'bg-slate-950 border border-amber-500/40 rounded-xl p-4 min-h-[5.5rem] flex flex-col justify-center';
+                    resultDipole.innerHTML = `
+                        <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold mb-1">Total Dipole Length</span>
+                        <div class="font-mono text-xl font-bold text-white">${totalLength.toFixed(3)} <span class="text-sm font-normal text-slate-400">m</span></div>
+                        <div class="font-mono text-xs text-slate-400 mt-1">Each leg: <span class="text-amber-300 font-semibold">${legLength.toFixed(3)} m</span></div>
+                    `;
+                } catch (err) {
+                    renderError(resultDipole, 'Calculation error occurred.');
+                }
+            }
+
+            btnDipole.addEventListener('click', calculateDipole);
+            freqDipoleInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    calculateDipole();
+                }
+            });
+
+            /**
+             * 3. Power Conversion (Watts to dBm)
+             * Formula: 10 * Math.log10(watts * 1000)
+             */
+            const powerWattsInput = document.getElementById('power-watts-input');
+            const btnPower = document.getElementById('btn-power');
+            const resultPower = document.getElementById('result-power');
+
+            function calculatePower() {
+                try {
+                    const watts = parseFloat(powerWattsInput.value);
+                    if (isNaN(watts) || watts <= 0) {
+                        renderError(resultPower, 'Enter a positive power in Watts.');
+                        return;
+                    }
+
+                    const dbm = 10 * Math.log10(watts * 1000);
+
+                    resultPower.className = 'bg-slate-950 border border-emerald-500/40 rounded-xl p-4 min-h-[5.5rem] flex flex-col justify-center';
+                    resultPower.innerHTML = `
+                        <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold mb-1">Output Level</span>
+                        <div class="font-mono text-xl font-bold text-white">${dbm.toFixed(2)} <span class="text-sm font-normal text-slate-400">dBm</span></div>
+                    `;
+                } catch (err) {
+                    renderError(resultPower, 'Calculation error occurred.');
+                }
+            }
+
+            btnPower.addEventListener('click', calculatePower);
+            powerWattsInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    calculatePower();
+                }
+            });
+        });
+    </script>
+</body>
+</html>

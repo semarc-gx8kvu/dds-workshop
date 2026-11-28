@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AD9851 Control</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Main Container -->
+  <div class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
+
+    <!-- Header / Instrument Bezel -->
+    <header class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0 shadow-inner">
+          <!-- RF Sine Wave Icon -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2 12c2.5-6 5.5-6 8 0s5.5 6 8 0 3.5-4.5 4-3" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">AD9851 Control</h1>
+          <p class="text-xs sm:text-sm text-slate-400">DDS Direct Digital Synthesizer &bull; Web Serial Bench Utility</p>
+        </div>
+      </div>
+
+      <!-- Connection Status Pill -->
+      <div id="statusBadge" class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 self-start sm:self-auto">
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+        <span id="statusText" class="text-xs font-mono font-medium uppercase tracking-wider text-slate-400">Disconnected</span>
+        <span class="text-xs font-mono text-slate-600 border-l border-slate-800 pl-2.5">9600 BAUD</span>
+      </div>
+    </header>
+
+    <!-- Compatibility / Security Banner (Hidden unless Web Serial is unsupported or blocked) -->
+    <div id="supportBanner" class="hidden bg-amber-950/60 border border-amber-500/40 text-amber-200 rounded-2xl p-4 sm:p-5 shadow-lg">
+      <div class="flex items-start gap-3">
+        <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+        </svg>
+        <div class="text-sm space-y-1">
+          <p id="supportBannerTitle" class="font-semibold text-amber-300">Web Serial API Notice</p>
+          <p id="supportBannerMsg" class="text-amber-200/90 leading-relaxed"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inline Notification Toast / Alert Area (Replaces browser alert()) -->
+    <div id="toastArea" class="hidden rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3 transition-all">
+      <div class="flex items-center gap-2.5">
+        <span id="toastIcon" class="shrink-0"></span>
+        <span id="toastMessage" class="font-medium"></span>
+      </div>
+      <button id="dismissToastBtn" type="button" class="text-xs uppercase tracking-wider opacity-70 hover:opacity-100 px-2 py-1 rounded">
+        Dismiss
+      </button>
+    </div>
+
+    <!-- Control Grid: Serial Connection & Frequency Synthesizer -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Panel: Serial Port Detection & Connection (7 cols on lg) -->
+      <section class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25z" />
+              </svg>
+              Serial Interface
+            </h2>
+            <button id="refreshPortsBtn" type="button" title="Rescan authorized ports" class="text-xs font-medium text-slate-400 hover:text-cyan-400 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 hover:border-slate-700 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              Scan Ports
+            </button>
+          </div>
+
+          <!-- Port Selector Dropdown -->
+          <div class="space-y-2">
+            <label for="portSelect" class="block text-xs font-medium text-slate-400">
+              Available Serial Ports
+            </label>
+            <div class="relative">
+              <select id="portSelect" class="w-full appearance-none bg-slate-950 border border-slate-700/80 hover:border-slate-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 rounded-xl px-3.5 py-3 pr-10 text-sm font-mono text-slate-200 outline-none transition disabled:opacity-50">
+                <option value="">-- Scanning for authorized ports... --</option>
+              </select>
+              <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action Buttons: Add Port & Connect/Disconnect -->
+        <div class="flex flex-col sm:flex-row gap-3 pt-1">
+          <button id="requestPortBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-750 text-slate-100 border border-slate-700 text-sm font-medium transition shadow-sm">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Request / Add Port
+          </button>
+
+          <button id="connectBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-600 text-white font-semibold text-sm transition shadow-lg shadow-cyan-950/50 disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg id="connectIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+            </svg>
+            <span id="connectBtnText">Connect</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Panel: AD9851 Frequency Control (5 cols on lg) -->
+      <section class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between space-y-5">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+              </svg>
+              DDS Output Frequency
+            </h2>
+            <span class="text-[11px] font-mono text-slate-500">0 – 70 MHz</span>
+          </div>
+
+          <!-- Frequency Input + SetFreq Button Row -->
+          <div class="space-y-2">
+            <label for="freqInput" class="block text-xs font-medium text-slate-400">
+              Target Frequency (MHz)
+            </label>
+            <div class="flex items-stretch gap-2.5">
+              <div class="relative flex-1">
+                <input
+                  id="freqInput"
+                  type="number"
+                  step="any"
+                  min="0"
+                  max="70"
+                  placeholder="14.074"
+                  value="14.074"
+                  class="w-full bg-slate-950 border border-slate-700/80 hover:border-slate-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl pl-3.5 pr-12 py-3 text-base font-mono font-semibold text-emerald-300 placeholder-slate-600 outline-none transition"
+                />
+                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-mono font-semibold text-slate-500">
+                  MHz
+                </span>
+              </div>
+
+              <button
+                id="setFreqBtn"
+                type="button"
+                class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-600 text-white font-semibold text-sm tracking-wide transition shadow-lg shadow-emerald-950/50 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                SetFreq
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Band Presets for RF Convenience -->
+          <div class="pt-1">
+            <span class="block text-[11px] font-medium text-slate-500 mb-1.5">Quick Presets (MHz)</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-preset="1.000" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 transition">1.000</button>
+              <button type="button" data-preset="7.074" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 transition">7.074</button>
+              <button type="button" data-preset="10.000" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 transition">10.000</button>
+              <button type="button" data-preset="14.074" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 transition">14.074</button>
+              <button type="button" data-preset="28.074" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-slate-300 transition">28.074</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Last Sent JSON Payload Preview -->
+        <div class="bg-slate-950/90 border border-slate-800/90 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-mono uppercase text-slate-500 shrink-0">Last TX:</span>
+          <code id="lastTxPreview" class="text-xs font-mono text-cyan-400 truncate">{"targetFrequency":14.074}</code>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Serial Receive Terminal Box -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" />
+            </svg>
+            Serial Receive Monitor (RX)
+          </h2>
+          <span id="rxCounter" class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-400">
+            0 chars
+          </span>
+        </div>
+
+        <!-- Terminal Controls -->
+        <div class="flex items-center gap-3">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="autoScrollCheckbox" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-cyan-500/30" />
+            Auto-scroll
+          </label>
+
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="echoTxCheckbox" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-cyan-500/30" />
+            Echo TX
+          </label>
+
+          <button id="clearRxBtn" type="button" class="text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg transition">
+            Clear Log
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Receive Display Box -->
+      <div class="relative">
+        <textarea
+          id="serialRxBox"
+          readonly
+          rows="11"
+          placeholder="Incoming characters from the serial port will appear here automatically..."
+          class="w-full bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs sm:text-sm text-emerald-400 placeholder-slate-600 leading-relaxed resize-y focus:outline-none focus:border-slate-700 shadow-inner"
+        ></textarea>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Footer -->
+  <footer class="max-w-4xl w-full mx-auto px-4 sm:px-6 pb-6 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+    <span>AD9851 DDS Controller &bull; Web Serial API (9600 8N1)</span>
+    <span class="font-mono">Payload format: {"targetFrequency": &lt;MHz&gt;}</span>
+  </footer>
+
+  <script>
+    /**
+     * AD9851 Control - Web Serial Interface
+     * Handles port discovery, authorization, 9600-baud connection,
+     * real-time RX stream decoding, and JSON targetFrequency transmission.
+     */
+    (() => {
+      // --- DOM Element References ---
+      const portSelect = document.getElementById('portSelect');
+      const refreshPortsBtn = document.getElementById('refreshPortsBtn');
+      const requestPortBtn = document.getElementById('requestPortBtn');
+      const connectBtn = document.getElementById('connectBtn');
+      const connectBtnText = document.getElementById('connectBtnText');
+      const statusDot = document.getElementById('statusDot');
+      const statusText = document.getElementById('statusText');
+
+      const freqInput = document.getElementById('freqInput');
+      const setFreqBtn = document.getElementById('setFreqBtn');
+      const lastTxPreview = document.getElementById('lastTxPreview');
+      const presetBtns = document.querySelectorAll('.preset-btn');
+
+      const serialRxBox = document.getElementById('serialRxBox');
+      const rxCounter = document.getElementById('rxCounter');
+      const autoScrollCheckbox = document.getElementById('autoScrollCheckbox');
+      const echoTxCheckbox = document.getElementById('echoTxCheckbox');
+      const clearRxBtn = document.getElementById('clearRxBtn');
+
+      const supportBanner = document.getElementById('supportBanner');
+      const supportBannerTitle = document.getElementById('supportBannerTitle');
+      const supportBannerMsg = document.getElementById('supportBannerMsg');
+
+      const toastArea = document.getElementById('toastArea');
+      const toastIcon = document.getElementById('toastIcon');
+      const toastMessage = document.getElementById('toastMessage');
+      const dismissToastBtn = document.getElementById('dismissToastBtn');
+
+      // --- Application State ---
+      let availablePorts = [];
+      let activePort = null;
+      let isConnected = false;
+      let isDisconnecting = false;
+
+      // Streams & Readers/Writers
+      let reader = null;
+      let readableStreamClosed = null;
+      let writer = null;
+      let writableStreamClosed = null;
+      let rxCharCount = 0;
+      let toastTimeout = null;
+
+      // Common USB-to-Serial Vendor ID lookup for friendly display
+      const USB_VENDORS = {
+        0x2341: 'Arduino',
+        0x2a03: 'Arduino',
+        0x1a86: 'QinHeng (CH340/CH341)',
+        0x10c4: 'Silicon Labs (CP210x)',
+        0x0403: 'FTDI',
+        0x067b: 'Prolific (PL2303)',
+        0x2e8a: 'Raspberry Pi (RP2040)',
+        0x303a: 'Espressif (ESP32)',
+        0x0483: 'STMicroelectronics',
+        0x16c0: 'Teensy / Van Ooijen'
+      };
+
+      /**
+       * Display a styled non-blocking notification banner inside the app.
+       * @param {string} message - Notification text
+       * @param {'info'|'success'|'error'} type - Visual style
+       */
+      function showToast(message, type = 'info') {
+        if (toastTimeout) clearTimeout(toastTimeout);
+
+        toastArea.classList.remove(
+          'hidden',
+          'bg-cyan-950/70', 'border-cyan-500/40', 'text-cyan-200',
+          'bg-emerald-950/70', 'border-emerald-500/40', 'text-emerald-200',
+          'bg-rose-950/70', 'border-rose-500/40', 'text-rose-200'
+        );
+
+        if (type === 'success') {
+          toastArea.classList.add('bg-emerald-950/70', 'border-emerald-500/40', 'text-emerald-200');
+          toastIcon.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+        } else if (type === 'error') {
+          toastArea.classList.add('bg-rose-950/70', 'border-rose-500/40', 'text-rose-200');
+          toastIcon.innerHTML = `<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>`;
+        } else {
+          toastArea.classList.add('bg-cyan-950/70', 'border-cyan-500/40', 'text-cyan-200');
+          toastIcon.innerHTML = `<svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></svg>`;
+        }
+
+        toastMessage.textContent = message;
+        toastTimeout = setTimeout(() => {
+          toastArea.classList.add('hidden');
+        }, 5000);
+      }
+
+      dismissToastBtn.addEventListener('click', () => {
+        toastArea.classList.add('hidden');
+      });
+
+      /**
+       * Check if the Web Serial API is supported and accessible in the current context.
+       * @returns {boolean}
+       */
+      function checkWebSerialSupport() {
+        if (!('serial' in navigator)) {
+          supportBanner.classList.remove('hidden');
+          supportBannerTitle.textContent = 'Web Serial API Not Supported';
+          supportBannerMsg.textContent =
+            'Your current browser does not support the Web Serial API. Please open this page in a Chromium-based desktop browser (Google Chrome, Microsoft Edge, or Opera) over HTTPS or localhost.';
+          disableControlsForUnsupported();
+          return false;
+        }
+
+        if (!window.isSecureContext) {
+          supportBanner.classList.remove('hidden');
+          supportBannerTitle.textContent = 'Insecure Context Detected';
+          supportBannerMsg.textContent =
+            'Web Serial requires a secure context (HTTPS or localhost). Serve this file over HTTPS or localhost to enable hardware access.';
+          disableControlsForUnsupported();
+          return false;
+        }
+
+        return true;
+      }
+
+      function disableControlsForUnsupported() {
+        portSelect.innerHTML = '<option value="">Web Serial unavailable in this browser</option>';
+        portSelect.disabled = true;
+        refreshPortsBtn.disabled = true;
+        requestPortBtn.disabled = true;
+        connectBtn.disabled = true;
+      }
+
+      /**
+       * Format a human-readable label for a SerialPort object using getInfo().
+       * @param {SerialPort} port
+       * @param {number} index
+       * @returns {string}
+       */
+      function formatPortLabel(port, index) {
+        try {
+          const info = port.getInfo ? port.getInfo() : {};
+          if (info.usbVendorId !== undefined && info.usbProductId !== undefined) {
+            const vidHex = info.usbVendorId.toString(16).toUpperCase().padStart(4, '0');
+            const pidHex = info.usbProductId.toString(16).toUpperCase().padStart(4, '0');
+            const vendorName = USB_VENDORS[info.usbVendorId] || 'USB Serial Device';
+            return `Port #${index + 1} — ${vendorName} (VID: 0x${vidHex}, PID: 0x${pidHex})`;
+          }
+          if (info.bluetoothServiceClassId) {
+            return `Port #${index + 1} — Bluetooth Serial (${info.bluetoothServiceClassId})`;
+          }
+        } catch (err) {
+          console.warn('Could not read port metadata:', err);
+        }
+        return `Serial Port #${index + 1} (Authorized Device)`;
+      }
+
+      /**
+       * Detect previously authorized serial ports using navigator.serial.getPorts()
+       * and populate the dropdown menu.
+       * @param {SerialPort|null} portToSelect - Optional port instance to auto-select
+       */
+      async function refreshPortList(portToSelect = null) {
+        if (!('serial' in navigator)) return;
+
+        try {
+          const previouslySelectedPort = portToSelect || (portSelect.value !== '' ? availablePorts[Number(portSelect.value)] : null);
+          availablePorts = await navigator.serial.getPorts();
+
+          portSelect.innerHTML = '';
+
+          if (availablePorts.length === 0) {
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = 'No authorized ports found — Click "Request / Add Port"';
+            portSelect.appendChild(emptyOpt);
+            connectBtn.disabled = true;
+            return;
+          }
+
+          availablePorts.forEach((port, idx) => {
+            const option = document.createElement('option');
+            option.value = String(idx);
+            option.textContent = formatPortLabel(port, idx);
+            portSelect.appendChild(option);
+          });
+
+          // Restore selection if the port is still in the list
+          const matchIndex = previouslySelectedPort ? availablePorts.indexOf(previouslySelectedPort) : 0;
+          portSelect.value = String(matchIndex >= 0 ? matchIndex : 0);
+          connectBtn.disabled = false;
+        } catch (err) {
+          console.error('Error enumerating serial ports:', err);
+          if (err.name === 'SecurityError') {
+            supportBanner.classList.remove('hidden');
+            supportBannerTitle.textContent = 'Permissions Policy Restricted';
+            supportBannerMsg.textContent =
+              'Access to the Web Serial API is blocked by the page or iframe Permissions Policy (serial). Open this file directly in a browser tab.';
+          } else {
+            showToast(`Failed to detect serial ports: ${err.message}`, 'error');
+          }
+        }
+      }
+
+      /**
+       * Prompt the user via navigator.serial.requestPort() to authorize a new serial device.
+       */
+      async function requestNewPort() {
+        if (!('serial' in navigator)) return;
+
+        try {
+          const selectedPort = await navigator.serial.requestPort();
+          await refreshPortList(selectedPort);
+          showToast('Serial port authorized and selected.', 'success');
+        } catch (err) {
+          // User cancelling the browser chooser throws NotFoundError; ignore silently
+          if (err.name === 'NotFoundError') {
+            return;
+          }
+          if (err.name === 'SecurityError') {
+            supportBanner.classList.remove('hidden');
+            supportBannerTitle.textContent = 'Permissions Policy Restricted';
+            supportBannerMsg.textContent =
+              'navigator.serial.requestPort() was blocked by a Permissions Policy. Open this HTML file directly in Chrome or Edge.';
+            return;
+          }
+          console.error('requestPort error:', err);
+          showToast(`Could not add serial port: ${err.message}`, 'error');
+        }
+      }
+
+      /**
+       * Update UI indicators to reflect connected or disconnected state.
+       * @param {boolean} connected
+       */
+      function setConnectionUIState(connected) {
+        isConnected = connected;
+
+        if (connected) {
+          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]';
+          statusText.textContent = 'Connected';
+          statusText.className = 'text-xs font-mono font-semibold uppercase tracking-wider text-emerald-400';
+
+          connectBtnText.textContent = 'Disconnect';
+          connectBtn.classList.remove('bg-cyan-600', 'hover:bg-cyan-500', 'shadow-cyan-950/50');
+          connectBtn.classList.add('bg-rose-600', 'hover:bg-rose-500', 'shadow-rose-950/50');
+
+          portSelect.disabled = true;
+          requestPortBtn.disabled = true;
+          refreshPortsBtn.disabled = true;
+        } else {
+          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          statusText.textContent = 'Disconnected';
+          statusText.className = 'text-xs font-mono font-medium uppercase tracking-wider text-slate-400';
+
+          connectBtnText.textContent = 'Connect';
+          connectBtn.classList.remove('bg-rose-600', 'hover:bg-rose-500', 'shadow-rose-950/50');
+          connectBtn.classList.add('bg-cyan-600', 'hover:bg-cyan-500', 'shadow-cyan-950/50');
+
+          portSelect.disabled = false;
+          requestPortBtn.disabled = false;
+          refreshPortsBtn.disabled = false;
+          connectBtn.disabled = availablePorts.length === 0;
+        }
+      }
+
+      /**
+       * Open the selected serial port at 9600 baud and initialize RX/TX streams.
+       */
+      async function connectSerial() {
+        const selectedIndex = portSelect.value;
+        if (selectedIndex === '' || !availablePorts[Number(selectedIndex)]) {
+          showToast('Please select or add a serial port first.', 'error');
+          return;
+        }
+
+        const port = availablePorts[Number(selectedIndex)];
+
+        try {
+          // Open port at 9600 baud as required
+          await port.open({ baudRate: 9600 });
+          activePort = port;
+
+          // Set up TextEncoderStream for outgoing text/JSON
+          const textEncoder = new TextEncoderStream();
+          writableStreamClosed = textEncoder.readable.pipeTo(port.writable);
+          writer = textEncoder.writable.getWriter();
+
+          // Set up TextDecoderStream for incoming serial characters
+          const textDecoder = new TextDecoderStream();
+          readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+          reader = textDecoder.readable.getReader();
+
+          setConnectionUIState(true);
+          showToast('Serial port opened at 9600 baud.', 'success');
+
+          // Start background read loop
+          readSerialLoop();
+        } catch (err) {
+          console.error('Failed to open serial port:', err);
+          activePort = null;
+          setConnectionUIState(false);
+          showToast(`Failed to open port: ${err.message}`, 'error');
+        }
+      }
+
+      /**
+       * Continuously read decoded characters from the open serial port
+       * and append them to the receive box in real time.
+       */
+      async function readSerialLoop() {
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) {
+              break;
+            }
+            if (value) {
+              appendToRxBox(value);
+            }
+          }
+        } catch (err) {
+          if (!isDisconnecting) {
+            console.error('Serial read error:', err);
+            showToast(`Serial read interrupted: ${err.message}`, 'error');
+          }
+        } finally {
+          if (reader) {
+            try {
+              reader.releaseLock();
+            } catch (_) {}
+            reader = null;
+          }
+        }
+      }
+
+      /**
+       * Gracefully close streams and the active serial port.
+       */
+      async function disconnectSerial() {
+        if (!activePort || isDisconnecting) return;
+        isDisconnecting = true;
+
+        try {
+          // Cancel reader first
+          if (reader) {
+            await reader.cancel();
+            await readableStreamClosed.catch(() => {});
+            reader = null;
+          }
+
+          // Close writer
+          if (writer) {
+            await writer.close();
+            await writableStreamClosed.catch(() => {});
+            writer = null;
+          }
+
+          // Close physical/virtual port
+          await activePort.close();
+          showToast('Serial port disconnected.', 'info');
+        } catch (err) {
+          console.error('Error during disconnect:', err);
+          showToast(`Disconnect warning: ${err.message}`, 'error');
+        } finally {
+          activePort = null;
+          isDisconnecting = false;
+          setConnectionUIState(false);
+        }
+      }
+
+      /**
+       * Append text to the serial receive box and update counter / scroll position.
+       * @param {string} text
+       */
+      function appendToRxBox(text) {
+        serialRxBox.value += text;
+        rxCharCount += text.length;
+        rxCounter.textContent = `${rxCharCount.toLocaleString()} chars`;
+
+        if (autoScrollCheckbox.checked) {
+          serialRxBox.scrollTop = serialRxBox.scrollHeight;
+        }
+      }
+
+      /**
+       * Construct the JSON payload `{ targetFrequency: <number> }` and transmit
+       * it over the open Web Serial connection.
+       */
+      async function sendTargetFrequency() {
+        const rawValue = freqInput.value.trim();
+        const parsedFreq = parseFloat(rawValue);
+
+        if (rawValue === '' || Number.isNaN(parsedFreq) || !Number.isFinite(parsedFreq) || parsedFreq < 0) {
+          showToast('Please enter a valid non-negative frequency in MHz.', 'error');
+          freqInput.focus();
+          return;
+        }
+
+        // Construct JSON object with targetFrequency
+        const payloadObject = { targetFrequency: parsedFreq };
+        const jsonString = JSON.stringify(payloadObject);
+        lastTxPreview.textContent = jsonString;
+
+        if (!isConnected || !writer) {
+          showToast('Serial port is not connected. Connect to a port before sending SetFreq.', 'error');
+          return;
+        }
+
+        try {
+          // Send JSON string terminated with newline for line-based microcontroller parsing
+          await writer.write(jsonString + '\n');
+
+          if (echoTxCheckbox.checked) {
+            const prefix = serialRxBox.value.length > 0 && !serialRxBox.value.endsWith('\n') ? '\n' : '';
+            appendToRxBox(`${prefix}[TX] ${jsonString}\n`);
+          }
+
+          showToast(`Sent targetFrequency = ${parsedFreq} MHz`, 'success');
+        } catch (err) {
+          console.error('Serial write error:', err);
+          showToast(`Failed to send frequency: ${err.message}`, 'error');
+        }
+      }
+
+      // --- Event Listeners ---
+
+      refreshPortsBtn.addEventListener('click', () => refreshPortList());
+      requestPortBtn.addEventListener('click', requestNewPort);
+
+      connectBtn.addEventListener('click', () => {
+        if (isConnected) {
+          disconnectSerial();
+        } else {
+          connectSerial();
+        }
+      });
+
+      setFreqBtn.addEventListener('click', sendTargetFrequency);
+
+      // Allow pressing Enter inside the frequency box to trigger SetFreq
+      freqInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          sendTargetFrequency();
+        }
+      });
+
+      // Live-update the JSON preview box as the user types
+      freqInput.addEventListener('input', () => {
+        const val = parseFloat(freqInput.value);
+        if (!Number.isNaN(val) && Number.isFinite(val)) {
+          lastTxPreview.textContent = JSON.stringify({ targetFrequency: val });
+        }
+      });
+
+      // Preset frequency buttons
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const presetVal = btn.getAttribute('data-preset');
+          freqInput.value = presetVal;
+          lastTxPreview.textContent = JSON.stringify({ targetFrequency: parseFloat(presetVal) });
+        });
+      });
+
+      // Clear receive log
+      clearRxBtn.addEventListener('click', () => {
+        serialRxBox.value = '';
+        rxCharCount = 0;
+        rxCounter.textContent = '0 chars';
+      });
+
+      // Listen for hardware plug/unplug events on authorized Web Serial devices
+      if ('serial' in navigator) {
+        navigator.serial.addEventListener('connect', async (event) => {
+          await refreshPortList(event.target);
+          showToast('Serial device connected to host.', 'info');
+        });
+
+        navigator.serial.addEventListener('disconnect', async (event) => {
+          if (activePort && event.target === activePort) {
+            await disconnectSerial();
+            showToast('Active serial device was unplugged.', 'error');
+          }
+          await refreshPortList();
+        });
+      }
+
+      // --- Initialization on Page Load ---
+      window.addEventListener('DOMContentLoaded', async () => {
+        if (checkWebSerialSupport()) {
+          await refreshPortList();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
