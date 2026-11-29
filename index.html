@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amateur Radio Workbench</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between antialiased selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- Header -->
+    <header class="bg-slate-900/90 border-b border-slate-800 shadow-md">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex items-center justify-between">
+            <div class="flex items-center space-x-3.5">
+                <div class="bg-amber-500/10 border border-amber-500/30 p-2.5 rounded-xl text-amber-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Amateur Radio Workbench</h1>
+                    <p class="text-xs sm:text-sm text-slate-400">RF Calculators, Circuit Math &amp; DDS Hardware Utilities</p>
+                </div>
+            </div>
+            <span class="hidden sm:inline-block font-mono text-xs px-2.5 py-1 rounded-md bg-slate-950 text-amber-400 border border-slate-800">
+                73 DE BENCH
+            </span>
+        </div>
+    </header>
+
+    <!-- Main Navigation Grid -->
+    <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 flex-grow">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+
+            <!-- Card 1: convert.html -->
+            <a href="convert.html" class="group bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 rounded-2xl p-6 shadow-xl flex flex-col justify-between transition duration-200 hover:-translate-y-1">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-xs font-mono font-semibold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2.5 py-1 rounded-md border border-amber-400/20">
+                            01 / RF Tools
+                        </span>
+                        <span class="text-xs font-mono text-slate-500 group-hover:text-slate-300 transition">convert.html</span>
+                    </div>
+                    <h2 class="text-lg font-bold text-white group-hover:text-amber-400 transition mb-2">
+                        Amateur Radio Calculator
+                    </h2>
+                    <p class="text-sm text-slate-400 leading-relaxed mb-6">
+                        Convert operating frequencies in MHz to free-space wavelength, calculate half-wave wire dipole lengths, and convert transmitter output power from Watts to dBm.
+                    </p>
+                </div>
+                <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono text-amber-400">
+                    <span>Open Calculator</span>
+                    <svg class="w-4 h-4 transform group-hover:translate-x-1 transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                </div>
+            </a>
+
+            <!-- Card 2: exercise.html -->
+            <a href="exercise.html" class="group bg-slate-900/90 border border-slate-800 hover:border-sky-500/50 rounded-2xl p-6 shadow-xl flex flex-col justify-between transition duration-200 hover:-translate-y-1">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-xs font-mono font-semibold uppercase tracking-wider text-sky-400 bg-sky-400/10 px-2.5 py-1 rounded-md border border-sky-400/20">
+                            02 / Circuit Math
+                        </span>
+                        <span class="text-xs font-mono text-slate-500 group-hover:text-slate-300 transition">exercise.html</span>
+                    </div>
+                    <h2 class="text-lg font-bold text-white group-hover:text-sky-400 transition mb-2">
+                        Parallel / Harmonic Calculation
+                    </h2>
+                    <p class="text-sm text-slate-400 leading-relaxed mb-6">
+                        Real-time reciprocal sum calculator for parallel resistors, series capacitors, and harmonic means using $1 / (1/x + 1/y)$.
+                    </p>
+                </div>
+                <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono text-sky-400">
+                    <span>Open Utility</span>
+                    <svg class="w-4 h-4 transform group-hover:translate-x-1 transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                </div>
+            </a>
+
+            <!-- Card 3: ad9851control.html -->
+            <a href="ad9851control.html" class="group bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 rounded-2xl p-6 shadow-xl flex flex-col justify-between transition duration-200 hover:-translate-y-1">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="text-xs font-mono font-semibold uppercase tracking-wider text-cyan-400 bg-cyan-400/10 px-2.5 py-1 rounded-md border border-cyan-400/20">
+                            03 / Hardware
+                        </span>
+                        <span class="text-xs font-mono text-slate-500 group-hover:text-slate-300 transition">ad9851control.html</span>
+                    </div>
+                    <h2 class="text-lg font-bold text-white group-hover:text-cyan-400 transition mb-2">
+                        AD9851 DDS Control
+                    </h2>
+                    <p class="text-sm text-slate-400 leading-relaxed mb-6">
+                        Web Serial bench utility for controlling an AD9851 Direct Digital Synthesizer (0–70 MHz) via JSON commands over a 9600-baud serial link.
+                    </p>
+                </div>
+                <div class="pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-mono text-cyan-400">
+                    <span>Launch Controller</span>
+                    <svg class="w-4 h-4 transform group-hover:translate-x-1 transition" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                </div>
+            </a>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 py-5 text-center text-xs text-slate-500">
+        <p>Local Utility Index &bull; Place <code class="font-mono text-slate-400">index.html</code> in the same directory as the linked files</p>
+    </footer>
+
+</body>
+</html>

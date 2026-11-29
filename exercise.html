@@ -1,50 +1,122 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Parallel / Harmonic Calculation</title>
-  <style>
-    body {
-      font-family: system-ui, sans-serif;
-      max-width: 320px;
-      margin: 40px auto;
-      line-height: 1.5;
-    }
-    label {
-      display: block;
-      margin-bottom: 10px;
-    }
-    input {
-      width: 100%;
-      padding: 6px;
-      box-sizing: border-box;
-    }
-    .output {
-      margin-top: 15px;
-      font-weight: bold;
-    }
-  </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
 </head>
-<body>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between antialiased selection:bg-sky-500/30 selection:text-sky-200">
 
-  <label>
-    X:
-    <input type="number" id="x" step="any" placeholder="Enter value for x">
-  </label>
+  <!-- Header -->
+  <header class="bg-slate-900/90 border-b border-slate-800 shadow-md">
+    <div class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 flex items-center justify-between gap-4">
+      <div class="flex items-center space-x-3.5">
+        <div class="w-11 h-11 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.75 7.75h14.5m-14.5 8.5h14.5M9.5 4.75v14.5m5-14.5v14.5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Parallel / Harmonic Calculation</h1>
+          <p class="text-xs sm:text-sm text-slate-400">Reciprocal Sum Utility for Parallel &amp; Harmonic Values</p>
+        </div>
+      </div>
+      <a href="index.html" class="font-mono text-xs px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 text-sky-400 border border-slate-800 hover:border-slate-700 transition shrink-0">
+        &larr; Index
+      </a>
+    </div>
+  </header>
 
-  <label>
-    Y:
-    <input type="number" id="y" step="any" placeholder="Enter value for y">
-  </label>
+  <!-- Main Calculator Card -->
+  <main class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 flex-grow flex items-center justify-center">
+    <section class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-7 shadow-xl space-y-6">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-mono font-semibold uppercase tracking-wider text-sky-400 bg-sky-400/10 px-2.5 py-1 rounded-md border border-sky-400/20">
+          Circuit &amp; Harmonic Math
+        </span>
+        <span class="text-xs font-mono text-slate-400">1 / (1/x + 1/y)</span>
+      </div>
 
-  <div class="output">
-    Result: <span id="result">—</span>
-  </div>
+      <div class="space-y-4">
+        <div>
+          <label for="x" class="block text-sm font-medium text-slate-300 mb-1.5">
+            X
+          </label>
+          <input
+            type="number"
+            id="x"
+            step="any"
+            placeholder="Enter value for x"
+            class="w-full bg-slate-950 border border-slate-700/80 hover:border-slate-600 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 rounded-xl px-4 py-3 font-mono text-sm text-white placeholder-slate-500 outline-none transition"
+          />
+        </div>
+
+        <div>
+          <label for="y" class="block text-sm font-medium text-slate-300 mb-1.5">
+            Y
+          </label>
+          <input
+            type="number"
+            id="y"
+            step="any"
+            placeholder="Enter value for y"
+            class="w-full bg-slate-950 border border-slate-700/80 hover:border-slate-600 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 rounded-xl px-4 py-3 font-mono text-sm text-white placeholder-slate-500 outline-none transition"
+          />
+        </div>
+      </div>
+
+      <!-- Result Box -->
+      <div id="resultBox" class="bg-slate-950 border border-slate-800 rounded-xl p-4 min-h-[5.25rem] flex flex-col justify-center transition">
+        <span class="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1">Result</span>
+        <div id="result" class="font-mono text-lg font-bold text-slate-400">—</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 py-5 text-center text-xs text-slate-500">
+    <p>Live calculation on input &bull; Rounded to 6 decimal places</p>
+  </footer>
 
   <script>
     const inputX = document.getElementById('x');
     const inputY = document.getElementById('y');
     const resultDisplay = document.getElementById('result');
+    const resultBox = document.getElementById('resultBox');
+
+    function setNeutralState() {
+      resultBox.className = 'bg-slate-950 border border-slate-800 rounded-xl p-4 min-h-[5.25rem] flex flex-col justify-center transition';
+      resultDisplay.className = 'font-mono text-lg font-bold text-slate-400';
+      resultDisplay.textContent = '—';
+    }
+
+    function setErrorState(message) {
+      resultBox.className = 'bg-rose-950/40 border border-rose-500/40 rounded-xl p-4 min-h-[5.25rem] flex flex-col justify-center transition';
+      resultDisplay.className = 'font-mono text-sm font-semibold text-rose-300';
+      resultDisplay.textContent = message;
+    }
+
+    function setResultState(value) {
+      resultBox.className = 'bg-slate-950 border border-sky-500/40 rounded-xl p-4 min-h-[5.25rem] flex flex-col justify-center transition';
+      resultDisplay.className = 'font-mono text-xl font-bold text-sky-300';
+      resultDisplay.textContent = value;
+    }
 
     function calculate() {
       const x = parseFloat(inputX.value);
@@ -52,18 +124,18 @@
 
       // Ensure both inputs are valid numbers
       if (isNaN(x) || isNaN(y)) {
-        resultDisplay.textContent = '—';
+        setNeutralState();
         return;
       }
 
       // Check for division by zero
       if (x === 0 || y === 0 || (1 / x + 1 / y) === 0) {
-        resultDisplay.textContent = 'Undefined (division by zero)';
+        setErrorState('Undefined (division by zero)');
         return;
       }
 
       const result = 1 / (1 / x + 1 / y);
-      resultDisplay.textContent = Number(result.toFixed(6)); // Rounds cleanly to 6 decimal places
+      setResultState(Number(result.toFixed(6))); // Rounds cleanly to 6 decimal places
     }
 
     inputX.addEventListener('input', calculate);
