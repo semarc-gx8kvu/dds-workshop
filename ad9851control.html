@@ -116,7 +116,7 @@
 
         <!-- Action Buttons: Add Port & Connect/Disconnect -->
         <div class="flex flex-col sm:flex-row gap-3 pt-1">
-          <button id="requestPortBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-750 text-slate-100 border border-slate-700 text-sm font-medium transition shadow-sm">
+          <button id="requestPortBtn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-slate-750 text-slate-100 border border-slate-700 text-sm font-medium transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
             <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
@@ -259,6 +259,8 @@
      * real-time RX stream decoding, and JSON targetFrequency transmission.
      */
     (() => {
+      const BAUD_RATE = 9600;
+
       // --- DOM Element References ---
       const portSelect = document.getElementById('portSelect');
       const refreshPortsBtn = document.getElementById('refreshPortsBtn');
@@ -316,6 +318,329 @@
         0x16c0: 'Teensy / Van Ooijen'
       };
 
+      function showSupportBanner(title, message) {
+        supportBannerTitle.textContent = title;
+        supportBannerMsg.textContent = message;
+        supportBanner.classList.remove('hidden');
+      }
+
+      function hideToast() {
+        toastArea.classList.add('hidden');
+        if (toastTimeout) {
+          clearTimeout(toastTimeout);
+          toastTimeout = null;
+        }
+      }
+
+      function showToast(message, type = 'info') {
+        if (toastTimeout) {
+          clearTimeout(toastTimeout);
+        }
+
+        const styles = {
+          info: 'bg-cyan-950/70 border-cyan-500/40 text-cyan-200',
+          success: 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200',
+          error: 'bg-rose-950/70 border-rose-500/40 text-rose-200'
+        };
+
+        const icons = {
+          info: '●',
+          success: '✓',
+          error: '!'
+        };
+
+        toastArea.className = `rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3 transition-all ${styles[type] || styles.info}`;
+        toastIcon.textContent = icons[type] || icons.info;
+        toastMessage.textContent = message;
+        toastArea.classList.remove('hidden');
+
+        toastTimeout = setTimeout(() => {
+          hideToast();
+        }, 4500);
+      }
+
+      function appendToRxBox(text) {
+        serialRxBox.value += text;
+        rxCharCount += text.length;
+        rxCounter.textContent = `${rxCharCount.toLocaleString()} chars`;
+        if (autoScrollCheckbox.checked) {
+          serialRxBox.scrollTop = serialRxBox.scrollHeight;
+        }
+      }
+
+      function updateConnectionUI() {
+        if (isConnected) {
+          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+          statusText.className = 'text-xs font-mono font-medium uppercase tracking-wider text-emerald-400';
+          statusText.textContent = 'Connected';
+          connectBtnText.textContent = 'Disconnect';
+          connectBtn.className = 'flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 active:bg-rose-600 text-white font-semibold text-sm transition shadow-lg shadow-rose-950/50 disabled:opacity-50 disabled:cursor-not-allowed';
+          portSelect.disabled = true;
+          refreshPortsBtn.disabled = true;
+          requestPortBtn.disabled = true;
+        } else {
+          statusDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          statusText.className = 'text-xs font-mono font-medium uppercase tracking-wider text-slate-400';
+          statusText.textContent = 'Disconnected';
+          connectBtnText.textContent = 'Connect';
+          connectBtn.className = 'flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:bg-cyan-600 text-white font-semibold text-sm transition shadow-lg shadow-cyan-950/50 disabled:opacity-50 disabled:cursor-not-allowed';
+          portSelect.disabled = availablePorts.length === 0;
+          refreshPortsBtn.disabled = false;
+          requestPortBtn.disabled = !('serial' in navigator);
+        }
+
+        connectBtn.disabled = !isConnected && availablePorts.length === 0;
+      }
+
+      function formatPortLabel(port, index) {
+        const info = port.getInfo ? port.getInfo() : {};
+        const parts = [`Port #${index + 1}`];
+
+        if (info.usbVendorId !== undefined) {
+          const vendorName = USB_VENDORS[info.usbVendorId];
+          const vidHex = `0x${info.usbVendorId.toString(16).padStart(4, '0')}`;
+          parts.push(vendorName ? `${vendorName} (${vidHex})` : `VID ${vidHex}`);
+        }
+
+        if (info.usbProductId !== undefined) {
+          parts.push(`PID 0x${info.usbProductId.toString(16).padStart(4, '0')}`);
+        }
+
+        return parts.join(' • ');
+      }
+
+      function checkWebSerialSupport() {
+        if (!('serial' in navigator)) {
+          const isInsecureContext = window.isSecureContext === false;
+          if (isInsecureContext) {
+            showSupportBanner(
+              'Insecure Context — Web Serial Blocked',
+              'Web Serial requires a secure context (HTTPS or http://localhost). Serve this page over https:// or http://localhost rather than plain http:// or file:///.'
+            );
+          } else {
+            showSupportBanner(
+              'Web Serial API Not Supported',
+              'This browser does not support the Web Serial API. Please use a Chromium-based desktop browser such as Google Chrome or Microsoft Edge.'
+            );
+          }
+
+          portSelect.innerHTML = '<option value="">-- Web Serial unavailable --</option>';
+          portSelect.disabled = true;
+          requestPortBtn.disabled = true;
+          refreshPortsBtn.disabled = true;
+          connectBtn.disabled = true;
+          return false;
+        }
+
+        supportBanner.classList.add('hidden');
+        return true;
+      }
+
+      async function refreshPortList(preferredPort = null) {
+        if (!('serial' in navigator)) {
+          return;
+        }
+
+        try {
+          const previousSelectedIndex = Number.parseInt(portSelect.value, 10);
+          const previousPort = preferredPort
+            || activePort
+            || (!Number.isNaN(previousSelectedIndex) ? availablePorts[previousSelectedIndex] : null);
+
+          availablePorts = await navigator.serial.getPorts();
+          portSelect.innerHTML = '';
+
+          if (availablePorts.length === 0) {
+            const option = document.createElement('option');
+            option.value = '';
+            option.textContent = '-- No authorized ports yet (click Request / Add Port) --';
+            portSelect.appendChild(option);
+            portSelect.disabled = true;
+            updateConnectionUI();
+            return;
+          }
+
+          let selectedIndex = 0;
+          availablePorts.forEach((port, index) => {
+            const option = document.createElement('option');
+            option.value = String(index);
+            option.textContent = formatPortLabel(port, index);
+            portSelect.appendChild(option);
+
+            if (previousPort && port === previousPort) {
+              selectedIndex = index;
+            }
+          });
+
+          portSelect.value = String(selectedIndex);
+          portSelect.disabled = isConnected;
+          updateConnectionUI();
+        } catch (err) {
+          console.error('Failed to list serial ports:', err);
+          showToast(`Could not enumerate serial ports: ${err.message}`, 'error');
+        }
+      }
+
+      async function requestNewPort() {
+        if (!('serial' in navigator)) {
+          checkWebSerialSupport();
+          return;
+        }
+
+        try {
+          const selectedPort = await navigator.serial.requestPort();
+          await refreshPortList(selectedPort);
+          showToast('Serial port authorized and added to list.', 'success');
+        } catch (err) {
+          if (err.name === 'NotFoundError') {
+            showToast('No serial port was selected.', 'info');
+          } else {
+            console.error('Error requesting serial port:', err);
+            showToast(`Failed to request port: ${err.message}`, 'error');
+          }
+        }
+      }
+
+      async function readSerialLoop(port) {
+        const textDecoder = new TextDecoderStream();
+        readableStreamClosed = port.readable.pipeTo(textDecoder.writable).catch(() => {});
+        reader = textDecoder.readable.getReader();
+
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) {
+              break;
+            }
+            if (value) {
+              appendToRxBox(value);
+            }
+          }
+        } catch (err) {
+          if (!isDisconnecting && isConnected) {
+            console.error('Serial read error:', err);
+            showToast(`Serial read error: ${err.message}`, 'error');
+            await disconnectSerial();
+          }
+        } finally {
+          if (reader) {
+            try {
+              reader.releaseLock();
+            } catch (_) {
+              // Ignore lock release errors during teardown
+            }
+            reader = null;
+          }
+        }
+      }
+
+      async function connectSerial() {
+        if (isConnected || !('serial' in navigator)) {
+          return;
+        }
+
+        if (availablePorts.length === 0) {
+          await refreshPortList();
+        }
+
+        const selectedIndex = Number.parseInt(portSelect.value, 10);
+        const port = !Number.isNaN(selectedIndex) ? availablePorts[selectedIndex] : null;
+
+        if (!port) {
+          showToast('Please click "Request / Add Port" to select a serial device first.', 'error');
+          return;
+        }
+
+        connectBtn.disabled = true;
+        connectBtnText.textContent = 'Connecting...';
+
+        try {
+          await port.open({
+            baudRate: BAUD_RATE,
+            dataBits: 8,
+            stopBits: 1,
+            parity: 'none',
+            flowControl: 'none'
+          });
+
+          const textEncoder = new TextEncoderStream();
+          writableStreamClosed = textEncoder.readable.pipeTo(port.writable).catch(() => {});
+          writer = textEncoder.writable.getWriter();
+
+          activePort = port;
+          isConnected = true;
+          isDisconnecting = false;
+          updateConnectionUI();
+
+          readSerialLoop(port);
+          showToast(`Connected at ${BAUD_RATE} baud.`, 'success');
+        } catch (err) {
+          console.error('Serial open error:', err);
+          activePort = null;
+          isConnected = false;
+          updateConnectionUI();
+          showToast(`Failed to open port: ${err.message}`, 'error');
+        }
+      }
+
+      async function disconnectSerial() {
+        if (!isConnected && !activePort) {
+          return;
+        }
+
+        isDisconnecting = true;
+        connectBtn.disabled = true;
+
+        const portToClose = activePort;
+
+        try {
+          if (reader) {
+            try {
+              await reader.cancel();
+            } catch (_) {
+              // Ignore cancel errors
+            }
+          }
+
+          if (readableStreamClosed) {
+            await readableStreamClosed.catch(() => {});
+            readableStreamClosed = null;
+          }
+
+          if (writer) {
+            try {
+              await writer.close();
+            } catch (_) {
+              // Ignore close errors on already closed stream
+            }
+            try {
+              writer.releaseLock();
+            } catch (_) {
+              // Ignore lock errors
+            }
+            writer = null;
+          }
+
+          if (writableStreamClosed) {
+            await writableStreamClosed.catch(() => {});
+            writableStreamClosed = null;
+          }
+
+          if (portToClose) {
+            try {
+              await portToClose.close();
+            } catch (_) {
+              // Ignore if device was physically disconnected
+            }
+          }
+        } finally {
+          activePort = null;
+          isConnected = false;
+          isDisconnecting = false;
+          updateConnectionUI();
+        }
+      }
+
       /**
        * Convert a frequency in MHz to an integer value in Hz.
        * @param {number} freqMHz
@@ -369,6 +694,8 @@
       }
 
       // --- Event Listeners ---
+
+      dismissToastBtn.addEventListener('click', hideToast);
 
       refreshPortsBtn.addEventListener('click', () => refreshPortList());
       requestPortBtn.addEventListener('click', requestNewPort);
@@ -433,6 +760,7 @@
 
       // --- Initialization on Page Load ---
       window.addEventListener('DOMContentLoaded', async () => {
+        updateConnectionUI();
         if (checkWebSerialSupport()) {
           await refreshPortList();
         }
